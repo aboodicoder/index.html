@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>PixelCraft — fake Minecraft (safe)</title>
+
+<!-- Pixel font -->
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --bg:#6cc24a; /* grassy */
+    --dirt:#8b5a2b;
+    --sky:#7ec0ff;
+    --ui:#2b2b2b;
+    --accent:#d6a24a;
+    --pixel-scale: 2;
+  }
+
+  html,body { height:100%; margin:0; font-family: "Press Start 2P", monospace; background:linear-gradient(#7ec0ff 0%, #c3f0ff 15%, #6cc24a 50%, #8b5a2b 60%); -webkit-font-smoothing: none; image-rendering: pixelated; }
+
+  .wrap{
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:16px;
+    padding:24px;
+    box-sizing:border-box;
+  }
+
+  .game-window{
+    width:900px;
+    max-width:94vw;
+    background: linear-gradient(#98d252, #6cc24a);
+    border:10px solid #333;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.45);
+    position:relative;
+    border-radius:8px;
+    overflow:hidden;
+  }
+
+  .titlebar{
+    background:#222;
+    color:#fff;
+    padding:10px 14px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:10px;
+  }
+
+  .titlebar .title { font-size:14px; letter-spacing:1px; }
+  .titlebar .controls { display:flex; gap:8px; }
+  .btn {
+    background: var(--accent);
+    color:#222;
+    padding:8px 10px;
+    border-radius:6px;
+    cursor:pointer;
+    border:2px solid #00000033;
+    font-size:12px;
+    text-transform:uppercase;
+  }
+  .btn.secondary { background:#eee; color:#222; font-size:11px; }
+
+  /* Canvas area */
+  .game-area {
+    display:grid;
+    grid-template-columns: 1fr 320px;
+    gap:0;
+    min-height:480px;
+  }
+
+  canvas {
+    width:100%;
+    height:100%;
+    display:block;
+    background: repeating-linear-gradient(0deg, #7ec0ff 0 64px, #6cc24a 64px 128px);
+    image-rendering: pixelated;
+  }
+
+  .sidebar {
+    padding:12px;
+    background: linear-gradient(#2b2b2b,#1f1f1f);
+    color:#fff;
+    min-width:240px;
+    box-sizing:border-box;
+  }
+
+  .sidebar h3 { margin:6px 0 14px 0; font-size:12px; color:#f4f4f4; }
+  .hint { font-size:11px; color:#ddd; margin-bottom:8px; line-height:1.4; }
+  .exit {
+    margin-top:18px;
+    display:flex;
+    gap:8px;
+    flex-wrap:wrap;
+  }
+
+  .pixel {
+    filter: contrast(1.1) saturate(1.1);
+    image-rendering: pixelated;
+  }
+
+  footer {
+    margin-top:12px;
+    font-size:10px;
+    color:#bbb;
+  }
+
+  /* Small screens */
+  @media (max-width:880px){
+    .game-area { grid-template-columns: 1fr; }
+    .sidebar { order:2; }
+  }
+
+  /* visual pixel border for the fake blocks */
+  .block{
+    width:48px;height:48px; display:inline-block;
+    background-image: linear-gradient(45deg, rgba(255,255,255,0.06), rgba(0,0,0,0.06));
+    border:2px solid rgba(0,0,0,0.2);
+    box-sizing:border-box;
+    margin-right:6px;margin-bottom:6px;
+  }
+
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="game-window" role="application" aria-label="PixelCraft mock game window">
+    <div class="titlebar">
+      <div class="title">PixelCraft — Demo</div>
+      <div class="controls">
+        <button id="enterFs" class="btn">Enter Fullscreen</button>
+        <button id="exitBtn" class="btn secondary">Exit</button>
+      </div>
+    </div>
+
+    <div class="game-area">
+      <canvas id="gameCanvas" width="900" height="540" aria-label="Fake game canvas"></canvas>
+
+      <aside class="sidebar">
+        <h3>Controls</h3>
+        <div class="hint">WASD — move (fake)</div>
+        <div class="hint">Left click — interact</div>
+        <div class="hint">Esc — leave fullscreen</div>
+
+        <h3>Quick Tips</h3>
+        <div class="hint">This is a harmless mockup that looks Minecraft-y.</div>
+        <div class="hint">To leave the page at any time: use your browser controls (Ctrl/Cmd+W), Alt+F4, or the Exit button below.</div>
+
+        <div style="margin-top:10px;">
+          <div class="block" style="background: linear-gradient(#9bd86b,#6cc24a);"></div>
+          <div class="block" style="background: linear-gradient(#c7a06a,#8b5a2b);"></div>
+        </div>
+
+        <div class="exit">
+          <button id="exitVisible" class="btn secondary" aria-label="Exit page">Exit Page</button>
+          <button id="fullscreenToggle" class="btn">Toggle Fullscreen</button>
+        </div>
+
+        <footer>
+          Built for fun — does NOT prevent exiting. Do not use deceptive traps on real sites.
+        </footer>
+      </aside>
+    </div>
+  </div>
+</div>
+
+<script>
+/* Safe, friendly immersive demo. ALL user-initiated; does NOT block exit. */
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+function drawFakeScene() {
+  // pixel-scaled grid
+  const w = canvas.width;
+  const h = canvas.height;
+
+  // clear with sky
+  ctx.fillStyle = '#7ec0ff';
+  ctx.fillRect(0,0,w,h);
+
+  // draw horizon: grass layer
+  ctx.fillStyle = '#6cc24a';
+  ctx.fillRect(0, Math.floor(h*0.55), w, Math.floor(h*0.45));
+
+  // simple block pattern to mimic Minecraft blocks
+  const blockW = 48;
+  const blockH = 48;
+  // draw some "blocks" as rectangles with outlines to feel pixely
+  for(let y = Math.floor(h*0.55); y < h; y += blockH){
+    for(let x=0; x<w; x += blockW){
+      // choose color for alternating
+      if(((x + y)/blockW) % 2 < 1){
+        ctx.fillStyle = '#8b5a2b';
+      } else {
+        ctx.fillStyle = '#a8764a';
+      }
+      ctx.fillRect(x, y, blockW, blockH);
+      ctx.strokeStyle = '#00000033';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x+1, y+1, blockW-2, blockH-2);
+    }
+  }
+
+  // draw a simple sun
+  ctx.beginPath();
+  ctx.fillStyle = '#ffd34d';
+  ctx.arc(80,80,40,0,Math.PI*2);
+  ctx.fill();
+
+  // text
+  ctx.fillStyle = '#ffffffcc';
+  ctx.font = '28px "Press Start 2P", monospace';
+  ctx.fillText('PixelCraft Demo', 220, 100);
+}
+
+drawFakeScene();
+
+// Make canvas resize-aware for visual quality (keeps pixelated style).
+function resizeCanvasToDisplay() {
+  const ratio = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = Math.max(600, Math.floor(rect.width * ratio));
+  canvas.height = Math.max(360, Math.floor(rect.height * ratio));
+  drawFakeScene();
+}
+window.addEventListener('resize', resizeCanvasToDisplay);
+resizeCanvasToDisplay();
+
+/* Fullscreen handling - user gesture required */
+async function toggleFullscreen(elem) {
+  if (!document.fullscreenElement) {
+    try {
+      await elem.requestFullscreen({ navigationUI: "hide" });
+      // On some browsers we could request pointerLock too if we wanted immersive feel.
+    } catch (err) {
+      console.warn('Fullscreen request denied or failed.', err);
+    }
+  } else {
+    try { await document.exitFullscreen(); } catch(e){ console.warn(e); }
+  }
+}
+
+document.getElementById('enterFs').addEventListener('click', () => {
+  toggleFullscreen(document.documentElement);
+});
+document.getElementById('fullscreenToggle').addEventListener('click', () => {
+  toggleFullscreen(document.documentElement);
+});
+
+/* Visible exit button - performs a safe action: navigates to an external site or closes window (if allowed) */
+document.getElementById('exitBtn').addEventListener('click', () => {
+  // Prefer safe navigation: go to about:blank
+  window.location.href = 'about:blank';
+});
+document.getElementById('exitVisible').addEventListener('click', () => {
+  window.location.href = 'about:blank';
+});
+
+/* Optional: Warn about leaving if user tries to reload/close (polite). 
+   NOTE: modern browsers limit customization of the messa
